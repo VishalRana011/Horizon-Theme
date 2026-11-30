@@ -2724,6 +2724,25 @@
         "custom_class": "newsletter"
       }
     },
+    "bulk_popup_Cn7LJF": {
+      "type": "bulk-popup",
+      "name": "Bulk sourcing popup",
+      "settings": {
+        "show_trigger": true,
+        "trigger_label": "Request Bulk Sourcing",
+        "eyebrow": "Wholesale & Production",
+        "heading": "Start a sourcing brief.",
+        "intro": "Review your brief before sending it to our sourcing team.",
+        "preview_button": "Preview my request",
+        "default_yards": 20,
+        "show_reference": true,
+        "popup_width": 570,
+        "popup_background": "#ffffff",
+        "text_color": "#111111",
+        "button_color": "#111111",
+        "button_text_color": "#ffffff"
+      }
+    },
     "section_PRyzRP": {
       "type": "section",
       "blocks": {
@@ -3066,6 +3085,7 @@
     "section_dh9bkz",
     "section_GEBJyy",
     "section_PaG9Ye",
+    "bulk_popup_Cn7LJF",
     "section_PRyzRP"
   ]
 }

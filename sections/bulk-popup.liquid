@@ -9,6 +9,13 @@
     --ff-button-text: {{ section.settings.button_text_color | default: '#ffffff' }};
   "
 >
+  {% if section.settings.show_trigger %}
+    <div class="ff-sourcing__launcher">
+      <button type="button" class="ff-sourcing__trigger" data-ff-open aria-haspopup="dialog" aria-controls="ff-sourcing-{{ section.id }}">
+        {{ section.settings.trigger_label | escape }} <span aria-hidden="true">→</span>
+      </button>
+    </div>
+  {% endif %}
 
   <dialog id="ff-sourcing-{{ section.id }}" class="ff-sourcing__dialog" aria-labelledby="ff-sourcing-title-{{ section.id }}">
     <header class="ff-sourcing__head">
