@@ -67,9 +67,9 @@
             <input type="hidden" name="contact[Reference image URL]" disabled>
             <img class="ff-sourcing__image ff-sourcing__wide" data-ff-image-preview alt="Selected fabric reference" hidden>
           {% endif %}
-          <button type="submit" class="ff-sourcing__button ff-sourcing__wide">
-            {{ section.settings.preview_button | escape }} <span aria-hidden="true">→</span>
-          </button>
+          <button type="button" class="ff-sourcing__button ff-sourcing__wide" data-ff-preview>
+            {{ section.settings.preview_button | escape }} <span aria-hidden="true">→</span>            
+            </button>
         </div>
       {% endform %}
 
@@ -252,6 +252,9 @@
         }, options);
 
         this.imageInput?.addEventListener('change', () => this.updateImage(), options);
+        this.querySelector('[data-ff-preview]').addEventListener('click', (event) => {
+  this.handleSubmit(event);
+}, options);
         this.form.addEventListener('submit', (event) => this.handleSubmit(event), options);
         window.addEventListener('pageshow', () => {
           this.sending = false;
