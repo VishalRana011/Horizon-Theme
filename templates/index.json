@@ -2736,6 +2736,8 @@
         "preview_button": "Preview my request",
         "default_yards": 20,
         "show_reference": true,
+        "cloudinary_cloud": "add image",
+        "cloudinary_preset": "eeeeeee",
         "popup_width": 570,
         "popup_background": "#ffffff",
         "text_color": "#111111",
