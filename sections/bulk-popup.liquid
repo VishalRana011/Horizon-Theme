@@ -1,8 +1,6 @@
 {%- assign sourcing_form_id = 'BulkSourcingForm-' | append: section.id -%}
 <ff-bulk-sourcing
   class="ff-sourcing"
-  data-cloud-name="{{ section.settings.cloudinary_cloud | strip | escape }}"
-  data-upload-preset="{{ section.settings.cloudinary_preset | strip | escape }}"
   style="
     --ff-width: {{ section.settings.popup_width }}px;
     --ff-bg: {{ section.settings.popup_background | default: '#ffffff' }};
@@ -59,13 +57,10 @@
           <label class="ff-sourcing__wide">What are you looking for?
             <textarea name="contact[body]" maxlength="2000" required placeholder="Fiber, color, pattern, desired feel, budget, and timing…">{{ form.body | escape }}</textarea>
           </label>
-          {% if section.settings.show_reference and section.settings.cloudinary_cloud != blank and section.settings.cloudinary_preset != blank %}
-            <label class="ff-sourcing__wide">Reference image (optional)
-              <input type="file" data-ff-image accept="image/jpeg,image/png,image/webp" aria-describedby="{{ sourcing_form_id }}-image-help">
-              <small id="{{ sourcing_form_id }}-image-help">JPG, PNG or WebP, up to 5 MB. The image is uploaded when you send your request.</small>
+          {% if section.settings.show_reference %}
+            <label class="ff-sourcing__wide">Reference image URL (optional)
+              <input name="contact[Reference image URL]" type="url" maxlength="2048" placeholder="https://example.com/fabric-photo.jpg">
             </label>
-            <input type="hidden" name="contact[Reference image URL]" disabled>
-            <img class="ff-sourcing__image ff-sourcing__wide" data-ff-image-preview alt="Selected fabric reference" hidden>
           {% endif %}
           <button type="submit" class="ff-sourcing__button ff-sourcing__wide">
             {{ section.settings.preview_button | escape }} <span aria-hidden="true">→</span>
@@ -76,7 +71,6 @@
       <div class="ff-sourcing__result" hidden>
         <h3 tabindex="-1">Your sourcing brief is ready.</h3>
         <dl></dl>
-        <p data-ff-upload-status class="ff-sourcing__hint" role="status"></p>
         <div class="ff-sourcing__actions">
           <button type="button" class="ff-sourcing__button ff-sourcing__button--outline" data-ff-edit>Edit request</button>
           <button type="submit" class="ff-sourcing__button" form="{{ sourcing_form_id }}" data-ff-send>Send request</button>
@@ -181,7 +175,6 @@
   .ff-sourcing__result { padding: 18px; background: rgb(128 128 128 / 9%); }
   .ff-sourcing__result dl { display: grid; grid-template-columns: minmax(64px, 100px) minmax(0, 1fr); gap: 8px; margin: 16px 0; font-size: 13px; }
   .ff-sourcing__result dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-  .ff-sourcing__image { display: block; max-width: 100%; max-height: 160px; object-fit: contain; }
   .ff-sourcing__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .ff-sourcing :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   @media (max-width: 540px) {
@@ -203,11 +196,6 @@
         this.fields = this.querySelector('.ff-sourcing__fields');
         this.success = this.querySelector('[data-ff-success]');
         this.errors = this.querySelector('[data-ff-errors]');
-        this.imageInput = this.querySelector('[data-ff-image]');
-        this.imagePreview = this.querySelector('[data-ff-image-preview]');
-        this.imageLink = this.form.elements.namedItem('contact[Reference image URL]');
-        this.uploadStatus = this.querySelector('[data-ff-upload-status]');
-        this.sendButton = this.querySelector('[data-ff-send]');
         this.listeners = new AbortController();
         const options = { signal: this.listeners.signal };
 
@@ -248,10 +236,9 @@
         }, options);
 
         this.form.addEventListener('input', (event) => {
-          if (event.target !== this.imageInput) event.target.setCustomValidity('');
+          event.target.setCustomValidity('');
         }, options);
 
-        this.imageInput?.addEventListener('change', () => this.updateImage(), options);
         this.form.addEventListener('submit', (event) => this.handleSubmit(event), options);
         window.addEventListener('pageshow', () => {
           this.sending = false;
@@ -278,8 +265,6 @@
 
       disconnectedCallback() {
         this.listeners?.abort();
-        this.uploadController?.abort();
-        if (this.imageObjectUrl) URL.revokeObjectURL(this.imageObjectUrl);
       }
 
       isBackdrop(event) {
@@ -299,6 +284,11 @@
           const field = this.form.elements.namedItem(name);
           field.setCustomValidity(field.value.trim() ? '' : 'Please complete this field.');
         }
+        const reference = this.form.elements.namedItem('contact[Reference image URL]');
+        if (reference) {
+          reference.setCustomValidity(reference.value && !/^https?:\/\//i.test(reference.value)
+            ? 'Enter a link starting with https:// or http://.' : '');
+        }
         if (!this.form.checkValidity()) {
           event.preventDefault();
           this.showForm();
@@ -307,11 +297,6 @@
         }
 
         if (event.submitter?.hasAttribute('data-ff-send') && !this.result.hidden) {
-          if (this.imageInput?.files.length && this.imageLink.disabled) {
-            event.preventDefault();
-            this.uploadImage();
-            return;
-          }
           // Allow Shopify's normal form POST and spam protection to handle delivery.
           this.sending = true;
           event.submitter.disabled = true;
@@ -327,9 +312,7 @@
           ['Yardage', data.get('contact[Yardage needed]') + ' yards'],
           ['Brief', data.get('contact[body]').trim()]
         ];
-        const image = this.imageInput?.files[0];
-        if (image) fields.push(['Reference image', image.name]);
-        this.uploadStatus.textContent = '';
+        if (reference?.value) fields.push(['Reference image URL', reference.value]);
 
         const list = this.result.querySelector('dl');
         list.replaceChildren();
@@ -338,84 +321,12 @@
           const detail = document.createElement('dd');
           term.textContent = label;
           detail.textContent = value;
-          if (label === 'Reference image' && this.imageObjectUrl) {
-            const preview = this.imagePreview.cloneNode();
-            preview.removeAttribute('data-ff-image-preview');
-            detail.append(preview);
-          }
           list.append(term, detail);
         }
         this.fields.hidden = true;
         if (this.errors) this.errors.hidden = true;
         this.result.hidden = false;
         this.result.querySelector('h3').focus();
-      }
-
-      updateImage() {
-        if (this.imageObjectUrl) URL.revokeObjectURL(this.imageObjectUrl);
-        this.imageObjectUrl = null;
-        this.imagePreview.removeAttribute('src');
-        this.imagePreview.hidden = true;
-        this.imageLink.value = '';
-        this.imageLink.disabled = true;
-        this.imageInput.setCustomValidity('');
-
-        const file = this.imageInput.files[0];
-        if (!file) return;
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-            file.size === 0 || file.size > 5 * 1024 * 1024) {
-          this.imageInput.setCustomValidity('Choose a JPG, PNG or WebP image up to 5 MB.');
-          this.imageInput.reportValidity();
-          return;
-        }
-
-        this.imageObjectUrl = URL.createObjectURL(file);
-        this.imagePreview.src = this.imageObjectUrl;
-        this.imagePreview.hidden = false;
-      }
-
-      async uploadImage() {
-        const cloud = this.dataset.cloudName;
-        const preset = this.dataset.uploadPreset;
-        const body = new FormData();
-        body.append('file', this.imageInput.files[0]);
-        body.append('upload_preset', preset);
-        const controller = new AbortController();
-        this.uploadController = controller;
-        this.sending = true;
-        this.sendButton.disabled = true;
-        this.uploadStatus.textContent = 'Uploading your reference image…';
-        const timeout = setTimeout(() => controller.abort(), 30000);
-
-        try {
-          const response = await fetch('https://api.cloudinary.com/v1_1/' +
-            encodeURIComponent(cloud) + '/image/upload', {
-            method: 'POST',
-            body,
-            signal: controller.signal
-          });
-          if (!response.ok) throw new Error('Upload failed');
-          const image = await response.json();
-          const link = new URL(image.secure_url);
-          if (link.protocol !== 'https:' || link.hostname !== 'res.cloudinary.com') {
-            throw new Error('Invalid image link');
-          }
-          if (!this.isConnected) return;
-          this.imageLink.value = link.href;
-          this.imageLink.disabled = false;
-        } catch {
-          this.uploadStatus.textContent = 'The image could not be uploaded. Try again, or edit your request and remove the image.';
-        } finally {
-          clearTimeout(timeout);
-          this.uploadController = null;
-          this.sending = false;
-          this.sendButton.disabled = false;
-        }
-
-        if (this.isConnected && !this.imageLink.disabled) {
-          this.uploadStatus.textContent = '';
-          this.form.requestSubmit(this.sendButton);
-        }
       }
 
       showForm() {
@@ -426,7 +337,6 @@
 
       reset() {
         this.form.reset();
-        if (this.imageInput) this.updateImage();
         for (const field of this.form.elements) field.setCustomValidity?.('');
         if (this.success) this.success.hidden = true;
         if (this.errors) this.errors.hidden = true;
@@ -448,9 +358,7 @@
     { "type": "textarea", "id": "intro", "label": "Form introduction", "default": "Review your brief before sending it to our sourcing team." },
     { "type": "text", "id": "preview_button", "label": "Preview button label", "default": "Preview my request" },
     { "type": "number", "id": "default_yards", "label": "Default yardage", "info": "Enter a whole number from 1 to 10,000.", "default": 20 },
-    { "type": "checkbox", "id": "show_reference", "label": "Show reference image upload", "default": true },
-    { "type": "text", "id": "cloudinary_cloud", "label": "Cloudinary cloud name" },
-    { "type": "text", "id": "cloudinary_preset", "label": "Cloudinary unsigned upload preset" },
+    { "type": "checkbox", "id": "show_reference", "label": "Show reference image URL field", "default": true },
     { "type": "range", "id": "popup_width", "label": "Popup width", "min": 440, "max": 760, "step": 10, "unit": "px", "default": 570 },
     { "type": "color", "id": "popup_background", "label": "Popup background", "default": "#ffffff" },
     { "type": "color", "id": "text_color", "label": "Popup text", "default": "#111111" },
