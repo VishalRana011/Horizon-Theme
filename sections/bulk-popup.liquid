@@ -1,0 +1,363 @@
+{%- assign sourcing_form_id = 'BulkSourcingForm-' | append: section.id -%}
+<ff-bulk-sourcing
+  class="ff-sourcing"
+  style="
+    --ff-width: {{ section.settings.popup_width }}px;
+    --ff-bg: {{ section.settings.popup_background | default: '#ffffff' }};
+    --ff-text: {{ section.settings.text_color | default: '#111111' }};
+    --ff-button: {{ section.settings.button_color | default: '#111111' }};
+    --ff-button-text: {{ section.settings.button_text_color | default: '#ffffff' }};
+  "
+>
+
+  <dialog id="ff-sourcing-{{ section.id }}" class="ff-sourcing__dialog" aria-labelledby="ff-sourcing-title-{{ section.id }}">
+    <header class="ff-sourcing__head">
+      <div>
+        {% if section.settings.eyebrow != blank %}
+          <p class="ff-sourcing__eyebrow">{{ section.settings.eyebrow | escape }}</p>
+        {% endif %}
+        <h2 id="ff-sourcing-title-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
+      </div>
+      <button type="button" class="ff-sourcing__close" data-ff-close aria-label="Close dialog">×</button>
+    </header>
+
+    <div class="ff-sourcing__body">
+      {% form 'contact', id: sourcing_form_id, class: 'ff-sourcing__form' %}
+        {% if form.posted_successfully? %}
+          <p class="ff-sourcing__wide ff-sourcing__hint" data-ff-success hidden tabindex="-1" role="status">Thank you. Your sourcing request was submitted.</p>
+        {% elsif form.errors %}
+          <div class="ff-sourcing__wide" data-ff-errors hidden tabindex="-1" role="alert">{{ form.errors | default_errors }}</div>
+        {% endif %}
+        <input type="hidden" name="contact[Request type]" value="Bulk fabric sourcing">
+        <div class="ff-sourcing__fields">
+          {%- assign sourcing_intro = section.settings.intro -%}
+          {%- if sourcing_intro == blank or sourcing_intro == 'Prepare a request preview. Your details stay on this page.' -%}
+            {%- assign sourcing_intro = 'Review your brief before sending it to our sourcing team.' -%}
+          {%- endif -%}
+          <p class="ff-sourcing__hint ff-sourcing__wide">{{ sourcing_intro | escape | newline_to_br }}</p>
+          <label>Your name
+            <input name="contact[name]" value="{{ form.name | escape }}" required maxlength="100" autocomplete="name" autofocus>
+          </label>
+          <label>Email address
+            <input name="contact[email]" value="{{ form.email | escape }}" type="email" required maxlength="254" autocomplete="email">
+          </label>
+          <label>Phone number
+            <input name="contact[phone]" value="{{ form.phone | escape }}" type="tel" required maxlength="40" autocomplete="tel">
+          </label>
+          <label>Yardage needed
+            <input name="contact[Yardage needed]" type="number" min="1" max="10000" step="0.25" value="{{ section.settings.default_yards | default: 20 | at_least: 1 | at_most: 10000 }}" required>
+          </label>
+          <label class="ff-sourcing__wide">What are you looking for?
+            <textarea name="contact[body]" maxlength="2000" required placeholder="Fiber, color, pattern, desired feel, budget, and timing…">{{ form.body | escape }}</textarea>
+          </label>
+          {% if section.settings.show_reference %}
+            <label class="ff-sourcing__wide">Reference image URL (optional)
+              <input name="contact[Reference image URL]" type="url" maxlength="2048" placeholder="https://example.com/fabric-photo.jpg">
+            </label>
+          {% endif %}
+          <button type="submit" class="ff-sourcing__button ff-sourcing__wide">
+            {{ section.settings.preview_button | escape }} <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      {% endform %}
+
+      <div class="ff-sourcing__result" hidden>
+        <h3 tabindex="-1">Your sourcing brief is ready.</h3>
+        <dl></dl>
+        <div class="ff-sourcing__actions">
+          <button type="button" class="ff-sourcing__button ff-sourcing__button--outline" data-ff-edit>Edit request</button>
+          <button type="submit" class="ff-sourcing__button" form="{{ sourcing_form_id }}" data-ff-send>Send request</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</ff-bulk-sourcing>
+
+{% stylesheet %}
+  .ff-sourcing,
+  .ff-sourcing * { box-sizing: border-box; }
+  .ff-sourcing { display: block; }
+  .ff-sourcing [hidden] { display: none !important; }
+  .ff-sourcing__launcher { text-align: center; padding: 16px; }
+  .ff-sourcing__trigger {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    padding: 8px 0;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .ff-sourcing .ff-sourcing__dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(var(--ff-width), calc(100% - 24px));
+    max-width: none;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--ff-bg);
+    color: var(--ff-text);
+    box-shadow: 0 18px 60px rgb(0 0 0 / 20%);
+    overscroll-behavior: contain;
+    overflow: auto;
+  }
+  .ff-sourcing .ff-sourcing__dialog:not([open]) { display: none; }
+  .ff-sourcing__dialog::backdrop { background: rgb(0 0 0 / 55%); }
+  .ff-sourcing__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 23px 28px;
+    border-bottom: 1px solid rgb(128 128 128 / 30%);
+  }
+  .ff-sourcing__head h2,
+  .ff-sourcing__result h3 { margin: 0; color: inherit; font-size: 23px; line-height: 1.25; }
+  .ff-sourcing__eyebrow { margin: 0 0 5px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+  .ff-sourcing__close {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    font: 24px/1 Arial, sans-serif;
+    color: inherit;
+    background: transparent;
+    border: 1px solid rgb(128 128 128 / 45%);
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .ff-sourcing__body { padding: 28px; }
+  .ff-sourcing__fields { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .ff-sourcing__wide { grid-column: 1 / -1; }
+  .ff-sourcing__hint { margin: 0; font-size: 13px; line-height: 1.5; }
+  .ff-sourcing__form label { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 13px; min-width: 0; }
+  .ff-sourcing__form input,
+  .ff-sourcing__form textarea {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 10px 11px;
+    border: 1px solid rgb(128 128 128 / 65%);
+    border-radius: 0;
+    color: var(--ff-text);
+    background: var(--ff-bg);
+    font: inherit;
+  }
+  .ff-sourcing__form textarea { min-height: 100px; resize: vertical; }
+  .ff-sourcing__form input::placeholder,
+  .ff-sourcing__form textarea::placeholder { color: inherit; opacity: .65; }
+  .ff-sourcing__button {
+    min-height: 44px;
+    padding: 11px 16px;
+    background: var(--ff-button);
+    color: var(--ff-button-text);
+    border: 1px solid var(--ff-button);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ff-sourcing__button--outline { background: transparent; border-color: currentColor; color: var(--ff-text); }
+  .ff-sourcing__result { padding: 18px; background: rgb(128 128 128 / 9%); }
+  .ff-sourcing__result dl { display: grid; grid-template-columns: minmax(64px, 100px) minmax(0, 1fr); gap: 8px; margin: 16px 0; font-size: 13px; }
+  .ff-sourcing__result dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .ff-sourcing__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .ff-sourcing :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  @media (max-width: 540px) {
+    .ff-sourcing__head, .ff-sourcing__body { padding: 18px; }
+    .ff-sourcing__fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .ff-sourcing__form input, .ff-sourcing__form textarea { font-size: 16px; }
+  }
+{% endstylesheet %}
+
+{% javascript %}
+  if (!customElements.get('ff-bulk-sourcing')) {
+    customElements.define('ff-bulk-sourcing', class extends HTMLElement {
+      connectedCallback() {
+        this.dialog = this.querySelector('dialog');
+        if (!this.dialog) return;
+
+        this.form = this.querySelector('form');
+        this.result = this.querySelector('.ff-sourcing__result');
+        this.fields = this.querySelector('.ff-sourcing__fields');
+        this.success = this.querySelector('[data-ff-success]');
+        this.errors = this.querySelector('[data-ff-errors]');
+        this.listeners = new AbortController();
+        const options = { signal: this.listeners.signal };
+
+        document.addEventListener('click', (event) => {
+          const trigger = event.target.closest?.('[data-ff-open], [data-ff-bulk-sourcing]');
+          if (!trigger || event.defaultPrevented || typeof this.dialog.showModal !== 'function') return;
+          const external = trigger.hasAttribute('data-ff-bulk-sourcing');
+          if (external) {
+            const target = trigger.getAttribute('data-ff-bulk-sourcing');
+            if (target ? target !== this.dialog.id : document.querySelector('ff-bulk-sourcing') !== this) return;
+          } else if (!this.contains(trigger)) return;
+
+          event.preventDefault();
+          if (this.dialog.open) return;
+          this.opener = trigger;
+          this.dialog.showModal();
+        }, options);
+
+        this.dialog.addEventListener('click', (event) => {
+          if (this.sending) return;
+          if (event.target.closest('[data-ff-close]')) this.dialog.close();
+          if (event.target.closest('[data-ff-edit]')) {
+            this.showForm();
+            this.form.elements.namedItem('contact[name]').focus();
+          }
+        }, options);
+
+        this.dialog.addEventListener('cancel', (event) => {
+          if (this.sending) event.preventDefault();
+        }, options);
+
+        // Let native dialog handle Escape and focus trapping.
+        this.dialog.addEventListener('close', () => {
+          if (this.dialog.open) return;
+          this.reset();
+          if (this.opener?.isConnected) this.opener.focus({ preventScroll: true });
+          this.opener = null;
+        }, options);
+
+        this.form.addEventListener('input', (event) => {
+          event.target.setCustomValidity('');
+        }, options);
+
+        this.form.addEventListener('submit', (event) => this.handleSubmit(event), options);
+        window.addEventListener('pageshow', () => {
+          this.sending = false;
+          this.querySelector('[data-ff-send]').disabled = false;
+        }, options);
+
+        this.dialog.addEventListener('pointerdown', (event) => {
+          this.pressedBackdrop = this.isBackdrop(event);
+        }, options);
+        this.dialog.addEventListener('click', (event) => {
+          if (!this.sending && this.pressedBackdrop && this.isBackdrop(event)) this.dialog.close();
+          this.pressedBackdrop = false;
+        }, options);
+
+        // Shopify returns to the contact form's ID after a native submission.
+        if (location.hash === '#' + this.form.id && (this.success || this.errors)) {
+          const message = this.success || this.errors;
+          message.hidden = false;
+          this.fields.hidden = Boolean(this.success);
+          if (!this.dialog.open) this.dialog.showModal();
+          message.focus();
+        }
+      }
+
+      disconnectedCallback() {
+        this.listeners?.abort();
+      }
+
+      isBackdrop(event) {
+        if (event.target !== this.dialog) return false;
+        const rect = this.dialog.getBoundingClientRect();
+        return event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom;
+      }
+
+      handleSubmit(event) {
+        if (this.sending) {
+          event.preventDefault();
+          return;
+        }
+
+        for (const name of ['contact[name]', 'contact[phone]', 'contact[body]']) {
+          const field = this.form.elements.namedItem(name);
+          field.setCustomValidity(field.value.trim() ? '' : 'Please complete this field.');
+        }
+        const reference = this.form.elements.namedItem('contact[Reference image URL]');
+        if (reference) {
+          reference.setCustomValidity(reference.value && !/^https?:\/\//i.test(reference.value)
+            ? 'Enter a link starting with https:// or http://.' : '');
+        }
+        if (!this.form.checkValidity()) {
+          event.preventDefault();
+          this.showForm();
+          this.form.reportValidity();
+          return;
+        }
+
+        if (event.submitter?.hasAttribute('data-ff-send') && !this.result.hidden) {
+          // Allow Shopify's normal form POST and spam protection to handle delivery.
+          this.sending = true;
+          event.submitter.disabled = true;
+          return;
+        }
+
+        event.preventDefault();
+        const data = new FormData(this.form);
+        const fields = [
+          ['Name', data.get('contact[name]').trim()],
+          ['Email', data.get('contact[email]').trim()],
+          ['Phone', data.get('contact[phone]').trim()],
+          ['Yardage', data.get('contact[Yardage needed]') + ' yards'],
+          ['Brief', data.get('contact[body]').trim()]
+        ];
+        if (reference?.value) fields.push(['Reference image URL', reference.value]);
+
+        const list = this.result.querySelector('dl');
+        list.replaceChildren();
+        for (const [label, value] of fields) {
+          const term = document.createElement('dt');
+          const detail = document.createElement('dd');
+          term.textContent = label;
+          detail.textContent = value;
+          list.append(term, detail);
+        }
+        this.fields.hidden = true;
+        if (this.errors) this.errors.hidden = true;
+        this.result.hidden = false;
+        this.result.querySelector('h3').focus();
+      }
+
+      showForm() {
+        this.result.hidden = true;
+        this.result.querySelector('dl').replaceChildren();
+        this.fields.hidden = false;
+      }
+
+      reset() {
+        this.form.reset();
+        for (const field of this.form.elements) field.setCustomValidity?.('');
+        if (this.success) this.success.hidden = true;
+        if (this.errors) this.errors.hidden = true;
+        this.showForm();
+      }
+    });
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Bulk sourcing popup",
+  "limit": 1,
+  "settings": [
+    { "type": "checkbox", "id": "show_trigger", "label": "Show section button", "default": true },
+    { "type": "text", "id": "trigger_label", "label": "Section button label", "default": "Request Bulk Sourcing" },
+    { "type": "text", "id": "eyebrow", "label": "Eyebrow", "default": "Wholesale & Production" },
+    { "type": "text", "id": "heading", "label": "Popup heading", "default": "Start a sourcing brief." },
+    { "type": "textarea", "id": "intro", "label": "Form introduction", "default": "Review your brief before sending it to our sourcing team." },
+    { "type": "text", "id": "preview_button", "label": "Preview button label", "default": "Preview my request" },
+    { "type": "number", "id": "default_yards", "label": "Default yardage", "info": "Enter a whole number from 1 to 10,000.", "default": 20 },
+    { "type": "checkbox", "id": "show_reference", "label": "Show reference image URL field", "default": true },
+    { "type": "range", "id": "popup_width", "label": "Popup width", "min": 440, "max": 760, "step": 10, "unit": "px", "default": 570 },
+    { "type": "color", "id": "popup_background", "label": "Popup background", "default": "#ffffff" },
+    { "type": "color", "id": "text_color", "label": "Popup text", "default": "#111111" },
+    { "type": "color", "id": "button_color", "label": "Button background", "default": "#111111" },
+    { "type": "color", "id": "button_text_color", "label": "Button text", "default": "#ffffff" }
+  ],
+  "presets": [{ "name": "Bulk sourcing popup" }]
+}
+{% endschema %}
