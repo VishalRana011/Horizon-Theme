@@ -204,14 +204,18 @@
         document.addEventListener('click', (event) => {
           const trigger = event.target.closest?.('[data-ff-open], [data-ff-bulk-sourcing]');
           if (!trigger || event.defaultPrevented || typeof this.dialog.showModal !== 'function') return;
+
           const external = trigger.hasAttribute('data-ff-bulk-sourcing');
           if (external) {
             const target = trigger.getAttribute('data-ff-bulk-sourcing');
             if (target ? target !== this.dialog.id : document.querySelector('ff-bulk-sourcing') !== this) return;
-          } else if (!this.contains(trigger)) return;
+          } else if (!this.contains(trigger)) {
+            return;
+          }
 
           event.preventDefault();
           if (this.dialog.open) return;
+          if (this.success) this.success.hidden = true;
           this.opener = trigger;
           this.dialog.showModal();
         }, options);
@@ -229,7 +233,6 @@
           if (this.sending) event.preventDefault();
         }, options);
 
-        // Let native dialog handle Escape and focus trapping.
         this.dialog.addEventListener('close', () => {
           if (this.dialog.open) return;
           this.reset();
@@ -241,8 +244,14 @@
           event.target.setCustomValidity('');
         }, options);
 
-        this.querySelector('[data-ff-preview]').addEventListener('click', (event) => this.handleSubmit(event), options);
-        this.form.addEventListener('submit', (event) => this.handleSubmit(event), options);
+        this.querySelector('[data-ff-preview]').addEventListener('click', (event) => {
+          this.handleSubmit(event);
+        }, options);
+
+        this.form.addEventListener('submit', (event) => {
+          this.handleSubmit(event);
+        }, options);
+
         window.addEventListener('pageshow', () => {
           this.sending = false;
           this.sendButton.disabled = this.result.hidden;
@@ -251,18 +260,29 @@
         this.dialog.addEventListener('pointerdown', (event) => {
           this.pressedBackdrop = this.isBackdrop(event);
         }, options);
+
         this.dialog.addEventListener('click', (event) => {
-          if (!this.sending && this.pressedBackdrop && this.isBackdrop(event)) this.dialog.close();
+          if (!this.sending && this.pressedBackdrop && this.isBackdrop(event)) {
+            this.dialog.close();
+          }
           this.pressedBackdrop = false;
         }, options);
 
-        // Shopify returns to the contact form's ID after a native submission.
-        if (location.hash === '#' + this.form.id && (this.success || this.errors)) {
-          const message = this.success || this.errors;
-          message.hidden = false;
-          this.fields.hidden = Boolean(this.success);
-          if (!this.dialog.open) this.dialog.showModal();
-          message.focus();
+        if (location.hash === '#' + this.form.id) {
+          if (this.success) {
+            const url = new URL(location.href);
+            url.hash = '';
+            url.searchParams.delete('contact_posted');
+            history.replaceState(history.state, '', url.href);
+
+            this.dialog.before(this.success);
+            this.success.hidden = false;
+            this.success.focus();
+          } else if (this.errors && typeof this.dialog.showModal === 'function') {
+            this.errors.hidden = false;
+            if (!this.dialog.open) this.dialog.showModal();
+            this.errors.focus();
+          }
         }
       }
 
@@ -272,6 +292,7 @@
 
       isBackdrop(event) {
         if (event.target !== this.dialog) return false;
+
         const rect = this.dialog.getBoundingClientRect();
         return event.clientX < rect.left || event.clientX > rect.right ||
           event.clientY < rect.top || event.clientY > rect.bottom;
@@ -287,11 +308,13 @@
           const field = this.form.elements.namedItem(name);
           field.setCustomValidity(field.value.trim() ? '' : 'Please complete this field.');
         }
+
         const reference = this.form.elements.namedItem('contact[Reference image URL]');
         if (reference) {
           reference.setCustomValidity(reference.value && !/^https?:\/\//i.test(reference.value)
             ? 'Enter an image link starting with https:// or http://.' : '');
         }
+
         if (!this.form.checkValidity()) {
           event.preventDefault();
           this.showForm();
@@ -300,7 +323,7 @@
         }
 
         if (event.submitter?.hasAttribute('data-ff-send') && !this.result.hidden) {
-          // Allow Shopify's normal form POST and spam protection to handle delivery.
+          // Allow Shopify's native contact form to handle delivery.
           this.sending = true;
           event.submitter.disabled = true;
           return;
@@ -315,10 +338,12 @@
           ['Yardage', data.get('contact[Yardage needed]') + ' yards'],
           ['Brief', data.get('contact[body]').trim()]
         ];
+
         if (reference?.value) fields.push(['Reference image link', reference.value]);
 
         const list = this.result.querySelector('dl');
         list.replaceChildren();
+
         for (const [label, value] of fields) {
           const term = document.createElement('dt');
           const detail = document.createElement('dd');
@@ -326,6 +351,7 @@
           detail.textContent = value;
           list.append(term, detail);
         }
+
         this.fields.hidden = true;
         if (this.errors) this.errors.hidden = true;
         this.result.hidden = false;
